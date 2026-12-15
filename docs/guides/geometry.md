@@ -31,6 +31,21 @@ rebuilt after Stop; they are not saved into the Blueprint or level. If compilati
 fails, the old preview is removed and the Output Log reports `mjSpec editor preview`
 with the failure. Imported file-backed meshes require a populated Asset Library.
 
+## Multiple instances of a robot
+
+Placed or duplicated `AMjArticulation` actors automatically receive a unique
+**MuJoCo > Identity > Actor Id** when their ID is empty or conflicts with another
+articulation in the same world. The existing scene compiler uses this ID as the
+namespace for imported bodies, joints, meshes and other named elements. Multiple
+instances can therefore share the same Blueprint and asset library.
+
+Unique custom IDs are preserved across construction and compilation. Blueprint
+defaults and Blueprint preview actors do not receive generated instance IDs.
+The scene compiler also repairs empty/conflicting IDs in older levels; save the
+level to persist those assignments. This changes native names from `body` to
+`<ActorId>/body` for previously unnamespaced instances. Scripts using native names
+should obtain the actor's compiled prefix rather than assume an unprefixed name.
+
 ## Quick Convert & Heightfields
 
 - **`UMjQuickConvertComponent`** (`Source/URLab/Public/MuJoCo/Convert/MjQuickConvertComponent.h`) turns an Unreal Static Mesh Actor into a MuJoCo physics body (with `ComplexMeshRequired` and `CoACDThreshold` options for CoACD convex decomposition).

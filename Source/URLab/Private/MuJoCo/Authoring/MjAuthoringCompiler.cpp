@@ -124,6 +124,7 @@ FMjAuthoredSimulationPackage FMjAuthoringCompiler::Compile(AAMjManager& SceneRoo
 		FString Prefix;
 	};
 	TArray<FAttachedParticipant> AttachedParticipants;
+	TSet<const UMJAssetLibrary*> LoadedLibraries;
 
 	for (TActorIterator<AActor> It(World); It; ++It)
 	{
@@ -139,8 +140,9 @@ FMjAuthoredSimulationPackage FMjAuthoringCompiler::Compile(AAMjManager& SceneRoo
 			continue;
 		}
 
-		if (ModelComp->AssetLibrary)
+		if (ModelComp->AssetLibrary && !LoadedLibraries.Contains(ModelComp->AssetLibrary))
 		{
+			LoadedLibraries.Add(ModelComp->AssetLibrary);
 			ModelComp->AssetLibrary->PopulateVFS(Vfs.Get());
 		}
 
@@ -160,6 +162,8 @@ FMjAuthoredSimulationPackage FMjAuthoringCompiler::Compile(AAMjManager& SceneRoo
 		FString Prefix;
 		if (AMjArticulation* Art = Cast<AMjArticulation>(Actor))
 		{
+			// Repair legacy levels and IDs assigned directly by scripts as well.
+			Art->EnsureUniqueActorId();
 			Prefix = Art->GetCompiledPrefix();
 		}
 

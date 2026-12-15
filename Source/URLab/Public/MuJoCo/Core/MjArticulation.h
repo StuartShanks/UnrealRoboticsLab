@@ -41,6 +41,9 @@ public:
 	 */
 	FString GetCompiledPrefix() const;
 
+	/** Assign a unique scene namespace if this instance has an empty or conflicting ID. */
+	void EnsureUniqueActorId();
+
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "MuJoCo|Runtime")
 	TArray<UMJActuatorComponent*> GetActuators() const;
 
@@ -68,7 +71,7 @@ public:
 
 	void UpdateGroup3Visibility();
 
-	/** Bridge-owned identifier echoed in the handshake. */
+	/** Scene namespace. Empty or conflicting instance IDs are assigned automatically. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MuJoCo|Identity")
 	FString ActorId;
 
@@ -78,6 +81,7 @@ protected:
 public:
 #if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
-	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void PostEditImport() override;
 #endif
+	virtual void OnConstruction(const FTransform& Transform) override;
 };

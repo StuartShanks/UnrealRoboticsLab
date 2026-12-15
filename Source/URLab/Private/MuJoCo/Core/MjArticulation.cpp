@@ -7,6 +7,8 @@
 //     http://www.apache.org/licenses/LICENSE-2.0
 
 #include "MuJoCo/Core/MjArticulation.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
 #include "MuJoCoSpec/MJModelComponent.h"
 #include "MuJoCoSpec/MJSceneComponents.h"
 #include "MuJoCoSpec/MJActorComponents.h"
@@ -23,6 +25,43 @@ AMjArticulation::AMjArticulation()
 FString AMjArticulation::GetCompiledPrefix() const
 {
 	return ActorId.IsEmpty() ? FString() : ActorId + TEXT("/");
+}
+
+void AMjArticulation::EnsureUniqueActorId()
+{
+	UWorld* World = GetWorld();
+	// Blueprint templates and their preview worlds do not represent placed instances.
+	if (IsTemplate() || !World || World->WorldType == EWorldType::EditorPreview)
+	{
+		return;
+	}
+
+	TSet<FString> UsedIds;
+	for (TActorIterator<AMjArticulation> It(World); It; ++It)
+	{
+		if (*It != this && !It->IsActorBeingDestroyed())
+		{
+			UsedIds.Add(It->ActorId);
+		}
+	}
+	if (!ActorId.IsEmpty() && !UsedIds.Contains(ActorId))
+	{
+		return;
+	}
+
+	const FString BaseId = GetName();
+	FString NewId = BaseId;
+	for (int32 Suffix = 2; UsedIds.Contains(NewId); ++Suffix)
+	{
+		NewId = FString::Printf(TEXT("%s_%d"), *BaseId, Suffix);
+	}
+#if WITH_EDITOR
+	if (World->WorldType == EWorldType::Editor)
+	{
+		Modify();
+	}
+#endif
+	ActorId = MoveTemp(NewId);
 }
 
 void AMjArticulation::BeginPlay()
@@ -94,15 +133,23 @@ void AMjArticulation::UpdateGroup3Visibility()
 void AMjArticulation::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
+	EnsureUniqueActorId();
 	if (PropertyChangedEvent.GetPropertyName() == GET_MEMBER_NAME_CHECKED(AMjArticulation, bShowGroup3))
 	{
 		UpdateGroup3Visibility();
 	}
 }
 
+void AMjArticulation::PostEditImport()
+{
+	Super::PostEditImport();
+	EnsureUniqueActorId();
+}
+#endif
+
 void AMjArticulation::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
+	EnsureUniqueActorId();
 	UpdateGroup3Visibility();
 }
-#endif
