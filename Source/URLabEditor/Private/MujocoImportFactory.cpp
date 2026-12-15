@@ -25,6 +25,10 @@
 #include "MjPythonHelper.h"
 #include "MuJoCo/Core/MjArticulation.h"
 #include "MuJoCoSpec/MJSpecHandle.h"
+#include "MuJoCoSpec/MJAssetLibrary.h"
+#include "MuJoCoSpec/MJModelComponent.h"
+#include "Engine/SimpleConstructionScript.h"
+#include "Engine/SCS_Node.h"
 #include "MuJoCoSpec/MJXmlImporterExporter.h"
 #include "HAL/FileManager.h"
 #include "Kismet2/KismetEditorUtilities.h"
@@ -66,7 +70,8 @@ bool LooksLikeMjcf(const FString& Filename)
 	return Content.Contains(TEXT("<mujoco"), ESearchCase::IgnoreCase);
 }
 
-void PopulateVfsFromDirectory(const FString& BaseDir, mjVFS* Vfs)
+void PopulateVfsFromDirectory(const FString& BaseDir, mjVFS* Vfs,
+	TMap<FString, FMJRawAssetBuffer>& OutBuffers)
 {
 	if (!Vfs || BaseDir.IsEmpty() || !FPaths::DirectoryExists(BaseDir))
 	{
@@ -85,6 +90,7 @@ void PopulateVfsFromDirectory(const FString& BaseDir, mjVFS* Vfs)
 		if (FFileHelper::LoadFileToArray(Bytes, *AbsFile))
 		{
 			mj_addBufferVFS(Vfs, TCHAR_TO_UTF8(*RelPath), Bytes.GetData(), Bytes.Num());
+			OutBuffers.Add(RelPath).Bytes = MoveTemp(Bytes);
 		}
 	}
 }
@@ -130,7 +136,8 @@ bool UMujocoImportFactory::ImportModel(const FString& SourceXmlPath, const FMjIm
 
 	FMJVFSHandle Vfs;
 	Vfs.Init();
-	PopulateVfsFromDirectory(FPaths::GetPath(SourceXmlPath), Vfs.Get());
+	TMap<FString, FMJRawAssetBuffer> AssetBuffers;
+	PopulateVfsFromDirectory(FPaths::GetPath(SourceXmlPath), Vfs.Get(), AssetBuffers);
 
 	OutBlueprint = AcquireBlueprint();
 	if (!OutBlueprint)
@@ -142,6 +149,20 @@ bool UMujocoImportFactory::ImportModel(const FString& SourceXmlPath, const FMjIm
 	if (!FMJXmlImporterExporter::ImportXMLToBlueprintSCS(Xml, OutBlueprint, Vfs.Get(), OutError))
 	{
 		return false;
+	}
+
+	// Preserve the same file namespace used for import. The local VFS disappears
+	// when this function returns; later compilation must work without the source directory.
+	for (USCS_Node* Node : OutBlueprint->SimpleConstructionScript->GetAllNodes())
+	{
+		if (UMJModelComponent* Model = Cast<UMJModelComponent>(Node->ComponentTemplate))
+		{
+			UMJAssetLibrary* Library = NewObject<UMJAssetLibrary>(
+				OutBlueprint, TEXT("ImportedAssets"), RF_Transactional);
+			Library->RawBuffers = MoveTemp(AssetBuffers);
+			Model->AssetLibrary = Library;
+			break;
+		}
 	}
 
 	FKismetEditorUtilities::CompileBlueprint(OutBlueprint);
