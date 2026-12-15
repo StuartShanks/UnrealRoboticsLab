@@ -13,6 +13,24 @@ Add `UMJGeomComponent` under a `UMJBodyComponent` (or `UMJFrameComponent`) and c
 
 Inertial properties (`mass`, `pos`, `quat`, `diaginertia`, `fullinertia`) live directly on `UMJBodyComponent::Spec` (`FMJBodySpec`), or are inferred by MuJoCo from geom density and volume.
 
+## Editor mesh previews
+
+The editor builds a transient preview of compilable mjSpec authoring components in
+both the level and Blueprint viewports, without starting simulation. It uses the
+same authoring compiler, MuJoCo render adapter, and neutral renderer as Play.
+A temporary authoring context is used when the preview world has no MuJoCo Manager;
+keep a Manager in the level for runtime simulation.
+
+Component property edits, transforms, reconstruction and undo/redo trigger a preview
+refresh. Preview geometry is derived output: edit the original mjSpec components in
+the Components tree and Details panel. The preview uses the viewport's lighting,
+shows the default render groups 0–2, and does not simulate gravity or contact.
+
+Preview actors are transient and editor-only. They are released before Play and
+rebuilt after Stop; they are not saved into the Blueprint or level. If compilation
+fails, the old preview is removed and the Output Log reports `mjSpec editor preview`
+with the failure. Imported file-backed meshes require a populated Asset Library.
+
 ## Quick Convert & Heightfields
 
 - **`UMjQuickConvertComponent`** (`Source/URLab/Public/MuJoCo/Convert/MjQuickConvertComponent.h`) turns an Unreal Static Mesh Actor into a MuJoCo physics body (with `ComplexMeshRequired` and `CoACDThreshold` options for CoACD convex decomposition).

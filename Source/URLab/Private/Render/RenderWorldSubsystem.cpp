@@ -625,7 +625,7 @@ void UURLabRenderWorldSubsystem::ShutdownInternal()
 bool UURLabRenderWorldSubsystem::DoesSupportWorldType(EWorldType::Type WorldType) const
 {
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE
-		|| WorldType == EWorldType::Editor;
+		|| WorldType == EWorldType::Editor || WorldType == EWorldType::EditorPreview;
 }
 
 void UURLabRenderWorldSubsystem::Deinitialize()

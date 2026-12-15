@@ -20,6 +20,7 @@
 // This plugin incorporates third-party software: MuJoCo (Apache 2.0),
 // CoACD (MIT), and libzmq (MPL 2.0). See ThirdPartyNotices.txt for details.
 #include "URLabEditor.h"
+#include "MuJoCoSpec/MJSpecPreview.h"
 #include "URLabEditorLogging.h"
 #include "MjEditorStyle.h"
 #include "MjBridgeServerSubsystem.h"
@@ -71,6 +72,7 @@ void FURLabEditorModule::StartupModule()
 	URLabEditorOpHandlers::RegisterAll();
 	FMjFrameTypeCustomization::RegisterAll();
 	MJSpecDetails::RegisterAll();
+	MJSpecPreview::Start();
 	if (GUnrealEd)
 	{
 		MJSpecVisualizers::RegisterAll();
@@ -107,6 +109,7 @@ void FURLabEditorModule::StartupModule()
 
 void FURLabEditorModule::ShutdownModule()
 {
+	MJSpecPreview::Stop();
 	FMjEditorStyle::Shutdown();
 
 	if (FModuleManager::Get().IsModuleLoaded("MessageLog"))
