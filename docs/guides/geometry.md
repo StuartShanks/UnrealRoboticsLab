@@ -36,6 +36,18 @@ with the failure. Imported file-backed meshes require a populated Asset Library.
 - **`UMjQuickConvertComponent`** (`Source/URLab/Public/MuJoCo/Convert/MjQuickConvertComponent.h`) turns an Unreal Static Mesh Actor into a MuJoCo physics body (with `ComplexMeshRequired` and `CoACDThreshold` options for CoACD convex decomposition).
 - **`AMjHeightfieldActor`** (`Source/URLab/Public/MuJoCo/Convert/AMjHeightfieldActor.h`) samples Unreal Landscape/terrain geometry into a MuJoCo heightfield (`ElevationTraceChannel`, `TraceWhitelist`).
 
+QuickConvert creates a massless, non-colliding visual geom in group 2 from the
+source mesh's editable LOD0, alongside collision hulls in group 3. The unified
+renderer shows the visual geom during Play, when the original Unreal components
+are hidden. In the editor the original components remain the visible, editable
+surfaces, without duplicate renderer previews. UV channel 0 and corner normals
+are retained; Unreal material graphs are not translated to MuJoCo materials.
+Visual conversion requires editor MeshDescription data; this does not implement
+runtime conversion of cooked static meshes in a packaged application.
+The regression suite covers the built-in Cube, Sphere, Cylinder and Cone with
+rotated, nonuniform scales. Conversion still requires valid volumetric collision
+geometry; use a flattened Cube rather than a zero-thickness Plane for ground.
+
 ## Contact filtering
 
 Control which geoms collide using standard MuJoCo `mjSpec` fields:

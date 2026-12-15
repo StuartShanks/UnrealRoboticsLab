@@ -35,6 +35,10 @@
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
 #include "PhysicsEngine/BodySetup.h"
+#if WITH_EDITOR
+#include "MeshDescription.h"
+#include "StaticMeshAttributes.h"
+#endif
 
 
 namespace
@@ -64,6 +68,77 @@ bool IsSpecPreview(const USceneComponent& Component)
 
 	}
 	return false;
+}
+
+/** Restore the visual half of QuickConvert using native inline mjSpec resources.
+ * LOD0 MeshDescription is the same source used by the former UMjMesh exporter;
+ * collision cooking is deliberately not used for the visible surface.
+ */
+bool AuthorVisualMesh(UStaticMesh& Source, mjSpec* Spec, const FString& Name,
+	const FVector& Scale, FString& OutError)
+{
+#if !WITH_EDITOR
+	OutError = TEXT("quick-convert visual export requires editor LOD0 MeshDescription data");
+	return false;
+#else
+	FMeshDescription* Description = Source.GetMeshDescription(0);
+	if (!Description || Description->Triangles().Num() == 0)
+	{
+		OutError = FString::Printf(TEXT("quick-convert mesh '%s' has no editable LOD0 triangles"), *Source.GetName());
+		return false;
+	}
+	FStaticMeshAttributes Attributes(*Description);
+	const auto Positions = Attributes.GetVertexPositions();
+	const auto Normals = Attributes.GetVertexInstanceNormals();
+	const auto UVs = Attributes.GetVertexInstanceUVs();
+	// Keep one vertex per corner: native inline meshes can then use the same
+	// indices for positions, normals and UVs, including seams and hard edges.
+	TArray<float> VertexData, NormalData, UVData;
+	TArray<int32> Faces;
+	bool bMissingNormal = false;
+	for (const FTriangleID Id : Description->Triangles().GetElementIDs())
+	{
+		const auto Instances = Description->GetTriangleVertexInstances(Id);
+		// MeshDescription faces are clockwise in UE. Reflecting Y already
+		// makes them CCW in MuJoCo; reversing again would turn the surface inside out.
+		for (int32 Corner = 0; Corner < 3; ++Corner)
+		{
+			const FVertexInstanceID Instance = Instances[Corner];
+			Faces.Add(VertexData.Num() / 3);
+			double Position[3];
+			URLabCoordinateConversion::UnrealCentimetresPositionToRightHandedMetres(
+				FVector(Positions[Description->GetVertexInstanceVertex(Instance)]), Position);
+			for (double Value : Position) VertexData.Add(static_cast<float>(Value));
+			const FVector Normal = FVector(Normals[Instance]).GetSafeNormal();
+			bMissingNormal |= Normal.IsNearlyZero();
+			double NativeNormal[3];
+			URLabCoordinateConversion::UnrealDirectionToRightHanded(Normal, NativeNormal);
+			for (double Value : NativeNormal) NormalData.Add(static_cast<float>(Value));
+			if (UVs.GetNumChannels() > 0)
+			{
+				const FVector2f UV = UVs.Get(Instance, 0);
+				UVData.Add(UV.X);
+				UVData.Add(UV.Y); // Inline native UVs; no OBJ decoder V flip.
+			}
+		}
+	}
+	mjsMesh* Mesh = mjs_addMesh(Spec, nullptr);
+	mjs_setName(Mesh->element, TCHAR_TO_UTF8(*Name));
+	Mesh->scale[0] = Scale.X;
+	Mesh->scale[1] = Scale.Y;
+	Mesh->scale[2] = Scale.Z;
+	mjs_setFloat(Mesh->uservert, VertexData.GetData(), VertexData.Num());
+	mjs_setInt(Mesh->userface, Faces.GetData(), Faces.Num());
+	if (!bMissingNormal)
+	{
+		mjs_setFloat(Mesh->usernormal, NormalData.GetData(), NormalData.Num());
+	}
+	if (!UVData.IsEmpty())
+	{
+		mjs_setFloat(Mesh->usertexcoord, UVData.GetData(), UVData.Num());
+	}
+	return true;
+#endif
 }
 
 template <typename VertexType, typename IndexType>
@@ -370,6 +445,20 @@ bool UMjQuickConvertComponent::AuthorConvertedBody(
 		const FQuat RelativeRotation = OwnerTransform.GetRotation().Inverse() * Smc->GetComponentQuat();
 		const FVector MeshScale = Smc->GetComponentScale();
 		const FTransform RelXform(RelativeRotation, RelativeLocation, FVector::OneVector);
+
+		const FString VisualName = Prefix + FString::Printf(TEXT("VisualMesh_%d"), MeshIndex);
+		if (!AuthorVisualMesh(*Smc->GetStaticMesh(), SceneSpec, VisualName, MeshScale, OutError)) return false;
+		mjsGeom* Visual = mjs_addGeom(Body, nullptr);
+		const FString VisualGeomName = Prefix + FString::Printf(TEXT("Geom_%d_visual"), MeshIndex);
+		mjs_setName(Visual->element, TCHAR_TO_UTF8(*VisualGeomName));
+		Visual->type = mjGEOM_MESH;
+		mjs_setString(Visual->meshname, TCHAR_TO_UTF8(*VisualName));
+		FMJUnitConverter::UETransformToMJ(RelXform, Visual->pos, Visual->quat);
+		Visual->group = 2;
+		Visual->contype = 0;
+		Visual->conaffinity = 0;
+		Visual->mass = 0;
+		Visual->density = 0;
 
 		TArray<FMjConvertedHull> CollisionHulls;
 		if (!ExportHulls(*Smc, Settings.ComplexMeshRequired, Settings.CoACDThreshold, CollisionHulls, OutError))

@@ -161,6 +161,23 @@ bool MJSpecPreview::Rebuild(UWorld& World, FString& OutError)
 			&& Adapter.FrameFromData(Data, 0, Frame, OutError);
 	});
 	if (!bExtracted) { Clear(World); return false; }
+	// QuickConvert's source meshes already provide the editable visual in this
+	// world. Only Play hides them; avoid a second coincident surface in preview.
+	TSet<FString> SourceBodies;
+	for (TActorIterator<AActor> It(&World); It; ++It)
+	{
+		TArray<UMjQuickConvertComponent*> Components;
+		It->GetComponents(Components);
+		for (UMjQuickConvertComponent* Quick : Components)
+			SourceBodies.Add(Quick->GetScenePrefix() + TEXT("body"));
+	}
+	for (int32 Index = 0; Index < Scene.Geoms.Num(); ++Index)
+	{
+		const FRenderGeomDesc& Geom = Scene.Geoms[Index];
+		if (Geom.Group == 2 && Scene.Bodies.IsValidIndex(Geom.BodyIndex)
+			&& SourceBodies.Contains(Scene.Bodies[Geom.BodyIndex].Name))
+			Resources.Geoms[Index].Rgba.A = 0;
+	}
 	// Use the level/Blueprint viewport lighting, not a second copy of model lights.
 	Scene.Lights.Reset();
 	Frame.LightSceneTransforms.Reset();
