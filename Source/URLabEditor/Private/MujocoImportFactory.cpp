@@ -21,6 +21,9 @@
 // CoACD (MIT), and libzmq (MPL 2.0). See ThirdPartyNotices.txt for details.
 
 #include "MujocoImportFactory.h"
+#include "AssetToolsModule.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "UObject/Package.h"
 #include "MjImportOptionsDialog.h"
 #include "MjPythonHelper.h"
 #include "MuJoCo/Core/MjArticulation.h"
@@ -157,10 +160,20 @@ bool UMujocoImportFactory::ImportModel(const FString& SourceXmlPath, const FMjIm
 	{
 		if (UMJModelComponent* Model = Cast<UMJModelComponent>(Node->ComponentTemplate))
 		{
+			// Blueprints share imported resources just like ordinary mesh assets.
+			// A private object inside the source Blueprint cannot be referenced
+			// by a saved duplicate in another package.
+			FString LibraryPackageName, LibraryAssetName;
+			FAssetToolsModule::GetModule().Get().CreateUniqueAssetName(
+				OutBlueprint->GetOutermost()->GetName() + TEXT("_Assets"), TEXT(""),
+				LibraryPackageName, LibraryAssetName);
+			UPackage* LibraryPackage = CreatePackage(*LibraryPackageName);
 			UMJAssetLibrary* Library = NewObject<UMJAssetLibrary>(
-				OutBlueprint, TEXT("ImportedAssets"), RF_Transactional);
+				LibraryPackage, *LibraryAssetName, RF_Public | RF_Standalone | RF_Transactional);
 			Library->RawBuffers = MoveTemp(AssetBuffers);
 			Model->AssetLibrary = Library;
+			FAssetRegistryModule::AssetCreated(Library);
+			Library->MarkPackageDirty();
 			break;
 		}
 	}
@@ -204,6 +217,7 @@ bool UMujocoImportFactory::FactoryCanImport(const FString& Filename)
 UObject* UMujocoImportFactory::FactoryCreateFile(UClass*, UObject* InParent, FName InName, EObjectFlags, const FString& Filename, const TCHAR*, FFeedbackContext*, bool& bOutOperationCanceled)
 {
 	bOutOperationCanceled = false;
+	AdditionalImportedObjects.Reset();
 
 	if (FindObject<UBlueprint>(InParent, *InName.ToString()) != nullptr)
 	{
@@ -259,5 +273,11 @@ UObject* UMujocoImportFactory::FactoryCreateFile(UClass*, UObject* InParent, FNa
 		return nullptr;
 	}
 
+	// Let AssetImportTask's normal save/result handling include the dependency.
+	for (USCS_Node* Node : NewBP->SimpleConstructionScript->GetAllNodes())
+	{
+		if (UMJModelComponent* Model = Cast<UMJModelComponent>(Node->ComponentTemplate))
+			if (Model->AssetLibrary) AdditionalImportedObjects.AddUnique(Model->AssetLibrary.Get());
+	}
 	return NewBP;
 }

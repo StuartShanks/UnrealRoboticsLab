@@ -30,6 +30,10 @@ Preview actors are transient and editor-only. They are released before Play and
 rebuilt after Stop; they are not saved into the Blueprint or level. If compilation
 fails, the old preview is removed and the Output Log reports `mjSpec editor preview`
 with the failure. Imported file-backed meshes require a populated Asset Library.
+The XML importer creates a companion `<Blueprint>_Assets` Data Asset containing
+those source buffers. It is included in the import results and saved alongside
+the Blueprint by automated imports. Blueprint duplicates share this resource
+asset while retaining independent component transforms and physics properties.
 
 ## Multiple instances of a robot
 
