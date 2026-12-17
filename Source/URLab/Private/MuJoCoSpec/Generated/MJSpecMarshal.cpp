@@ -702,7 +702,7 @@ void FMJSpecMarshal::ToMJSpec(const FMJCameraSpec& In, mjsCamera* Dst, bool bIsD
 	}
 	if (In.bOverride_Fovy)
 	{
-		Dst->fovy = static_cast<double>(bIsDegrees ? static_cast<double>(In.Fovy) : FMath::DegreesToRadians(static_cast<double>(In.Fovy)));
+		Dst->fovy = static_cast<double>(In.Fovy);
 	}
 	if (In.bOverride_Ipd)
 	{
@@ -780,7 +780,7 @@ void FMJSpecMarshal::FromMJSpec(const mjsCamera* Src, FMJCameraSpec& Out, const 
 	Out.bOverride_Output = ScalarsDiffer(static_cast<double>(Src->output), static_cast<double>(DefaultSrc->output));
 	Out.Output = static_cast<int32>(Src->output);
 	Out.bOverride_Fovy = ScalarsDiffer(static_cast<double>(Src->fovy), static_cast<double>(DefaultSrc->fovy));
-	Out.Fovy = static_cast<double>(bIsDegrees ? static_cast<double>(Src->fovy) : FMath::RadiansToDegrees(static_cast<double>(Src->fovy)));
+	Out.Fovy = static_cast<double>(Src->fovy);
 	Out.bOverride_Ipd = ScalarsDiffer(static_cast<double>(Src->ipd), static_cast<double>(DefaultSrc->ipd));
 	Out.Ipd = static_cast<double>(FMJUnitConverter::MToCm(static_cast<double>(Src->ipd)));
 	Out.bOverride_Intrinsic = ArraysDiffer(Src->intrinsic, DefaultSrc->intrinsic, 4);

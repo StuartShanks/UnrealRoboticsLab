@@ -122,7 +122,8 @@ FIELD_UNIT_OVERRIDES = {
     "mjsLight.range": "len",
     "mjsLight.bulbradius": "len",
     "mjsLight.cutoff": "angle",
-    "mjsCamera.fovy": "angle",
+    # MuJoCo camera FOV is always degrees, independent of compiler.degree.
+    "mjsCamera.fovy": "raw",
     "mjsCamera.ipd": "len",
     "mjsCamera.sensor_size": "len",
     "mjsCamera.focal_length": "len",
