@@ -16,11 +16,11 @@
 #include "UObject/UObjectIterator.h"
 
 static TAutoConsoleVariable<int32> CVarCamSettlePasses(
-	TEXT("urlab.Cam.SettlePasses"), 4,
+	TEXT("urlab.Cam.SettlePasses"), 1,
 	TEXT("Extra renders of each colour camera at the requested pose before the exact\n")
-	TEXT("readback. TSR and Lumen converge over frames; with one render per pose the\n")
-	TEXT("image shows speckle/sparkle that changes every frame. 4 converges fully on\n")
-	TEXT("typical robot scenes; 2 is a cheaper middle ground;\n")
+	TEXT("readback. TSR and Lumen converge over frames. 1 is the default balance of\n")
+	TEXT("latency and temporal settling; use 4 for more convergence when fine edges,\n")
+	TEXT("reflections or lighting changes need higher quality. Convergence is scene-dependent.\n")
 	TEXT("0 = render once (fastest). Each pass costs one more render of the camera."),
 	ECVF_Default);
 

@@ -1,5 +1,22 @@
 # Workflow launch flags
 
+## Capture quality and latency
+
+Exact colour captures default to one extra settling render before the final
+capture (`urlab.Cam.SettlePasses 1`). For more temporal convergence, set
+`urlab.Cam.SettlePasses 4` in the Unreal console, or launch with
+`-ExecCmds="urlab.Cam.SettlePasses 4"`. If already passing `-ExecCmds`, append the
+command to its comma-separated list.
+
+Four extra renders can help fine edges, reflections and lighting settle after
+camera or scene changes, at increased GPU cost. Consider it for inspection images
+or quality-sensitive datasets; compare representative outputs for your use case.
+It does not guarantee full convergence in every scene. Zero renders only the final
+capture (fastest); the supported extra-pass range is 0–16. A separate camera-cut
+warmup may also apply. These are extra scene renders, not path-tracing samples.
+
+## Workflow selection
+
 The supported workflow selector is `-URLabWorkflow=simulation|render|viewer`. The parser rejects the retired `-URLabDrive` and `-URLabSourceFind` flags. Outside the editor, a refused launch or a failed bind exits the process with status 3. The authoritative grammar is in `Source/URLab/Public/MuJoCo/Render/MjLauncherFlags.h`.
 
 | Flag | Current use |
